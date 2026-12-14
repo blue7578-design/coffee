@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>선생님 음료 주문 취합기 - 컴포즈커피</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 커스텀 스크롤바 (컴팩트 팝업 내부용) */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af;
+        }
+        /* 탭 전환 애니메이션 */
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        compose: {
+                            yellow: '#FFD000',
+                            yellowHover: '#F5C400',
+                            brown: '#3B2314',
+                            dark: '#1E1E1E',
+                            lightBg: '#FFFDF5'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4 bg-gray-200/80">
+
+    <!-- 메인 컴팩트 팝업 컨테이너 -->
+    <div class="w-full max-w-[420px] bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-200 flex flex-col max-h-[92vh]">
+        
+        <!-- 1. 상단 헤더 (컴포즈 시그니처 컬러 적용) -->
+        <header class="bg-compose-yellow px-5 py-4 flex items-center justify-between border-b-2 border-compose-brown shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-full bg-compose-brown text-compose-yellow flex items-center justify-center shadow-sm">
+                    <i class="fa-solid fa-mug-hot text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-compose-brown font-black text-lg leading-tight tracking-tight">선생님 음료 주문</h1>
+                    <p class="text-compose-brown/80 text-xs font-semibold">COMPOSE COFFEE 단체 주문</p>
+                </div>
+            </div>
+            <!-- 메뉴 미리보기 버튼 -->
+            <button type="button" onclick="toggleMenuModal(true)" 
+                class="bg-compose-brown hover:bg-compose-dark text-compose-yellow text-xs font-bold px-3 py-2 rounded-xl shadow-sm transition-all flex items-center gap-1.5 active:scale-95">
+                <i class="fa-solid fa-book-open"></i>
+                <span>메뉴판 보기</span>
+            </button>
+        </header>
+
+        <!-- 2. 네비게이션 탭 (주문하기 / 주문현황) -->
+        <div class="grid grid-cols-2 bg-gray-100 p-1.5 mx-4 mt-3 rounded-2xl shrink-0 border border-gray-200/60">
+            <button type="button" id="tab-order-btn" onclick="switchTab('order')" 
+                class="py-2 text-sm font-bold rounded-xl bg-white text-compose-brown shadow-sm transition-all flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-pen-to-square text-compose-brown"></i>
+                <span>주문 입력</span>
+            </button>
+            <button type="button" id="tab-list-btn" onclick="switchTab('list')" 
+                class="py-2 text-sm font-bold rounded-xl text-gray-500 hover:text-compose-brown transition-all flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-list-check"></i>
+                <span>주문 현황</span>
+                <span id="total-badge" class="bg-compose-brown text-compose-yellow text-[11px] px-1.5 py-0.5 rounded-full font-extrabold">0</span>
+            </button>
+        </div>
+
+        <!-- 3. 메인 스크롤 영역 -->
+        <main class="p-4 overflow-y-auto flex-1">
+            
+            <!-- [탭 1] 주문 입력 폼 -->
+            <div id="section-order" class="fade-in space-y-4">
+                <form id="order-form" onsubmit="handleOrderSubmit(event)" class="space-y-3.5">
+                    
+                    <!-- 이름 입력 -->
+                    <div>
+                        <label for="teacher-name" class="block text-xs font-bold text-gray-700 mb-1 ml-1">
+                            선생님 성함 <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400">
+                                <i class="fa-solid fa-user text-sm"></i>
+                            </span>
+                            <input type="text" id="teacher-name" required placeholder="예: 김철수 선생님" 
+                                class="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-compose-yellow focus:border-compose-brown transition-all">
+                        </div>
+                    </div>
+
+                    <!-- 메뉴 입력 + 메뉴판 열기 보조 버튼 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1 ml-1">
+                            <label for="menu-name" class="text-xs font-bold text-gray-700">
+                                음료 메뉴 <span class="text-red-500">*</span>
+                            </label>
+                            <button type="button" onclick="toggleMenuModal(true)" class="text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-1">
+                                <i class="fa-solid fa-magnifying-glass"></i> 메뉴판에서 고르기
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400">
+                                <i class="fa-solid fa-mug-saucer text-sm"></i>
+                            </span>
+                            <input type="text" id="menu-name" required placeholder="메뉴 입력 또는 위 버튼으로 선택" 
+                                class="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-compose-yellow focus:border-compose-brown transition-all">
+                        </div>
+                    </div>
+
+                    <!-- ICE / HOT 선택 (직관적인 토글 버튼) -->
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1.5 ml-1">
+                            온도 선택 (ICE / HOT) <span class="text-red-500">*</span>
+                        </label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <!-- ICE 버튼 -->
+                            <label class="cursor-pointer">
+                                <input type="radio" name="temp" value="ICE" class="peer sr-only" checked onchange="updateTempUI()">
+                                <div id="btn-ice" class="py-2.5 px-3 rounded-xl border-2 border-blue-500 bg-blue-50 text-blue-700 font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-sm">
+                                    <i class="fa-solid fa-snowflake"></i>
+                                    <span>ICE (아이스)</span>
+                                </div>
+                            </label>
+                            <!-- HOT 버튼 -->
+                            <label class="cursor-pointer">
+                                <input type="radio" name="temp" value="HOT" class="peer sr-only" onchange="updateTempUI()">
+                                <div id="btn-hot" class="py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+                                    <i class="fa-solid fa-fire"></i>
+                                    <span>HOT (따뜻하게)</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 비고 (요청사항) -->
+                    <div>
+                        <label for="order-note" class="block text-xs font-bold text-gray-700 mb-1 ml-1">
+                            비고 (요청사항)
+                        </label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400">
+                                <i class="fa-solid fa-comment-dots text-sm"></i>
+                            </span>
+                            <input type="text" id="order-note" placeholder="예: 샷 추가, 덜 달게, 얼음 적게 등" 
+                                class="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-compose-yellow focus:border-compose-brown transition-all">
+                        </div>
+                        <!-- 빠른 비고 태그 -->
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            <button type="button" onclick="addQuickNote('연하게')" class="text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1 rounded-lg font-medium transition">+ 연하게</button>
+                            <button type="button" onclick="addQuickNote('샷 추가')" class="text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1 rounded-lg font-medium transition">+ 샷 추가</button>
+                            <button type="button" onclick="addQuickNote('덜 달게')" class="text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1 rounded-lg font-medium transition">+ 덜 달게</button>
+                            <button type="button" onclick="addQuickNote('얼음 적게')" class="text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1 rounded-lg font-medium transition">+ 얼음 적게</button>
+                        </div>
+                    </div>
+
+                    <!-- 주문 등록 버튼 -->
+                    <button type="submit" 
+                        class="w-full mt-2 bg-compose-yellow hover:bg-compose-yellowHover text-compose-brown font-black text-base py-3.5 rounded-2xl shadow-md border-b-4 border-compose-brown active:border-b-0 active:translate-y-0.5 transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check-circle text-lg"></i>
+                        <span>주문 담기</span>
+                    </button>
+                </form>
+
+                <!-- 최근 주문 미니 프리뷰 (1건이라도 있을 때 표시) -->
+                <div id="mini-preview-box" class="hidden pt-2 border-t border-gray-200">
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-1.5">
+                        <span class="font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>방금 담긴 주문</span>
+                        <button type="button" onclick="switchTab('list')" class="text-compose-brown font-bold hover:underline">전체 내역 보기 &rarr;</button>
+                    </div>
+                    <div id="latest-order-card" class="bg-compose-lightBg border border-compose-yellow rounded-xl p-2.5 text-xs flex justify-between items-center">
+                        <!-- JS로 채워짐 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- [탭 2] 주문 현황 및 취합 내역 -->
+            <div id="section-list" class="hidden fade-in space-y-4">
+                
+                <!-- 메뉴별 자동 합계 요약 박스 -->
+                <div class="bg-compose-lightBg border-2 border-compose-yellow rounded-2xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-compose-yellow/60">
+                        <span class="text-xs font-black text-compose-brown flex items-center gap-1.5">
+                            <i class="fa-solid fa-calculator"></i> 메뉴별 취합 요약
+                        </span>
+                        <span id="summary-total-count" class="text-xs font-black bg-compose-brown text-compose-yellow px-2 py-0.5 rounded-lg">
+                            총 0잔
+                        </span>
+                    </div>
+                    <div id="summary-content" class="text-xs text-gray-700 space-y-1 max-h-28 overflow-y-auto font-medium">
+                        <p class="text-gray-400 text-center py-2">아직 주문된 음료가 없습니다.</p>
+                    </div>
+                </div>
+
+                <!-- 개별 주문 리스트 헤더 -->
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-xs font-bold text-gray-700">선생님별 상세 내역</h3>
+                    <button type="button" onclick="askClearAll()" id="clear-all-btn" class="hidden text-[11px] text-red-500 hover:text-red-700 font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-trash-can"></i> 전체 비우기
+                    </button>
+                </div>
+
+                <!-- 개별 주문 리스트 컨테이너 -->
+                <div id="order-list-container" class="space-y-2 max-h-[220px] overflow-y-auto pr-0.5">
+                    <!-- JS로 주문 아이템 렌더링 -->
+                </div>
+
+                <!-- 카카오톡 복사하기 버튼 -->
+                <div class="pt-1">
+                    <button type="button" onclick="copyOrdersToClipboard()" 
+                        class="w-full bg-compose-brown hover:bg-compose-dark text-compose-yellow font-bold text-sm py-3 rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 active:scale-95">
+                        <i class="fa-regular fa-copy text-base"></i>
+                        <span>카톡/메신저용 주문 내역 복사하기</span>
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- 토스트 알림 메시지 (alert 대신 사용) -->
+        <div id="toast-msg" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-compose-dark text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2 whitespace-nowrap">
+            <i class="fa-solid fa-circle-check text-compose-yellow"></i>
+            <span id="toast-text">알림 메시지</span>
+        </div>
+
+        <!-- 전체 삭제 확인 모달 (confirm 대신 사용) -->
+        <div id="confirm-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-[300px] w-full p-5 shadow-2xl text-center space-y-4 fade-in">
+                <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-gray-900 text-base">주문 내역 전체 삭제</h4>
+                    <p class="text-xs text-gray-500 mt-1">저장된 모든 선생님의 주문 내역이 삭제됩니다. 계속할까요?</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="closeConfirmModal()" class="py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold">취소</button>
+                    <button type="button" onclick="executeClearAll()" class="py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold">전체 삭제</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 컴포즈커피 메뉴 미리보기 팝업 모달 -->
+        <div id="menu-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-40 flex items-center justify-center p-3">
+            <div class="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] border-2 border-compose-brown fade-in">
+                
+                <!-- 메뉴판 헤더 -->
+                <div class="bg-compose-brown text-compose-yellow px-4 py-3.5 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-mug-hot"></i>
+                        <h2 class="font-black text-base tracking-tight">컴포즈커피 인기 메뉴판</h2>
+                    </div>
+                    <button type="button" onclick="toggleMenuModal(false)" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- 안내 배너 & 검색창 -->
+                <div class="p-3 bg-compose-lightBg border-b border-gray-200 shrink-0 space-y-2">
+                    <p class="text-[11px] text-compose-brown font-bold text-center bg-compose-yellow/40 py-1 rounded-lg">
+                        💡 원하는 메뉴를 터치하면 주문서에 자동으로 입력됩니다!
+                    </p>
+                    <div class="relative">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                        <input type="text" id="menu-search-input" oninput="filterMenu()" placeholder="메뉴명 검색 (예: 아메리카노, 딸기, 라떼...)" 
+                            class="w-full pl-8 pr-3 py-1.5 bg-white border border-gray-300 rounded-xl text-xs focus:outline-none focus:border-compose-brown">
+                    </div>
+                </div>
+
+                <!-- 카테고리 가로 스크롤 탭 -->
+                <div id="category-tabs" class="flex gap-1.5 px-3 py-2 bg-gray-50 border-b border-gray-200 overflow-x-auto shrink-0">
+                    <!-- JS로 카테고리 버튼 생성 -->
+                </div>
+
+                <!-- 메뉴 리스트 영역 -->
+                <div id="menu-items-container" class="p-3 overflow-y-auto flex-1 space-y-2">
+                    <!-- JS로 메뉴 카드 생성 -->
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 컴포즈커피 주요 메뉴 데이터 (카테고리별 정리)
+        // ==========================================
+        const COMPOSE_MENU = [
+            // 커피 (Coffee)
+            { category: '커피', name: '아메리카노', price: '1,500원', hot: true, ice: true, best: true },
+            { category: '커피', name: '카페라떼', price: '2,900원', hot: true, ice: true, best: true },
+            { category: '커피', name: '바닐라라떼', price: '3,300원', hot: true, ice: true, best: true },
+            { category: '커피', name: '헤이즐넛라떼', price: '3,300원', hot: true, ice: true },
+            { category: '커피', name: '카라멜마끼아또', price: '3,500원', hot: true, ice: true },
+            { category: '커피', name: '카페모카', price: '3,500원', hot: true, ice: true },
+            { category: '커피', name: '돌체라떼', price: '3,700원', hot: true, ice: true, best: true },
+            { category: '커피', name: '아인슈페너 라떼', price: '3,900원', hot: false, ice: true },
+            { category: '커피', name: '디카페인 아메리카노', price: '2,500원', hot: true, ice: true },
+            { category: '커피', name: '디카페인 카페라떼', price: '3,900원', hot: true, ice: true },
+            { category: '커피', name: '콜드브루 라떼', price: '3,700원', hot: false, ice: true },
+
+            // 논커피 / 라떼 (Non-Coffee & Latte)
+            { category: '논커피/라떼', name: '리얼초코라떼', price: '3,500원', hot: true, ice: true, best: true },
+            { category: '논커피/라떼', name: '더블초코라떼', price: '3,800원', hot: true, ice: true },
+            { category: '논커피/라떼', name: '곡물라떼', price: '3,300원', hot: true, ice: true, best: true },
+            { category: '논커피/라떼', name: '고구마라떼', price: '3,500원', hot: true, ice: true },
+            { category: '논커피/라떼', name: '제주말차라떼', price: '3,500원', hot: true, ice: true },
+            { category: '논커피/라떼', name: '딸기라떼 (생딸기)', price: '3,800원', hot: false, ice: true, best: true },
+            { category: '논커피/라떼', name: '흑당밀크티라떼', price: '3,800원', hot: true, ice: true },
+
+            // 에이드 / 주스 (Ade & Juice)
+            { category: '에이드/주스', name: '자몽에이드', price: '3,500원', hot: false, ice: true, best: true },
+            { category: '에이드/주스', name: '레몬에이드', price: '3,500원', hot: false, ice: true },
+            { category: '에이드/주스', name: '청포도에이드', price: '3,500원', hot: false, ice: true, best: true },
+            { category: '에이드/주스', name: '유자에이드', price: '3,500원', hot: false, ice: true },
+            { category: '에이드/주스', name: '패션후르츠에이드', price: '3,800원', hot: false, ice: true },
+            { category: '에이드/주스', name: '생과일 딸기주스', price: '4,000원', hot: false, ice: true },
+            { category: '에이드/주스', name: '오렌지당근주스', price: '3,800원', hot: false, ice: true },
+
+            // 스무디 / 프라페 (Smoothie & Frappe)
+            { category: '스무디/프라페', name: '플레인 요거트스무디', price: '3,900원', hot: false, ice: true, best: true },
+            { category: '스무디/프라페', name: '딸기 요거트스무디', price: '4,200원', hot: false, ice: true, best: true },
+            { category: '스무디/프라페', name: '블루베리 요거트스무디', price: '4,200원', hot: false, ice: true },
+            { category: '스무디/프라페', name: '망고스무디', price: '3,900원', hot: false, ice: true },
+            { category: '스무디/프라페', name: '쿠키초코프라페', price: '4,200원', hot: false, ice: true, best: true },
+            { category: '스무디/프라페', name: '민트초코오레오프라페', price: '4,200원', hot: false, ice: true },
+            { category: '스무디/프라페', name: '자바칩프라페', price: '4,200원', hot: false, ice: true },
+
+            // 티 (Tea)
+            { category: '티(Tea)', name: '복숭아 아이스티', price: '2,500원', hot: false, ice: true, best: true },
+            { category: '티(Tea)', name: '아샷추 (아이스티+샷추가)', price: '3,000원', hot: false, ice: true, best: true },
+            { category: '티(Tea)', name: '고흥유자티', price: '3,300원', hot: true, ice: true },
+            { category: '티(Tea)', name: '제주청귤티', price: '3,500원', hot: true, ice: true },
+            { category: '티(Tea)', name: '자몽허니블랙티', price: '3,500원', hot: true, ice: true, best: true },
+            { category: '티(Tea)', name: '페퍼민트티', price: '2,500원', hot: true, ice: true },
+            { category: '티(Tea)', name: '캐모마일티', price: '2,500원', hot: true, ice: true },
+            { category: '티(Tea)', name: '얼그레이티', price: '2,500원', hot: true, ice: true }
+        ];
+
+        // ==========================================
+        // 2. 상태 관리 및 초기화 (LocalStorage 연동)
+        // ==========================================
+        const STORAGE_KEY = 'compose_teacher_orders_v1';
+        let orders = [];
+        let currentCategory = '전체';
+
+        window.onload = function() {
+            loadOrders();
+            initMenuCategories();
+            renderMenuItems();
+            renderAll();
+        };
+
+        function loadOrders() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    orders = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error('주문 내역 불러오기 오류:', e);
+                orders = [];
+            }
+        }
+
+        function saveOrders() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+            } catch (e) {
+                console.error('주문 내역 저장 오류:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. UI 탭 및 온도 버튼 인터랙션
+        // ==========================================
+        function switchTab(tabName) {
+            const orderSec = document.getElementById('section-order');
+            const listSec = document.getElementById('section-list');
+            const orderBtn = document.getElementById('tab-order-btn');
+            const listBtn = document.getElementById('tab-list-btn');
+
+            if (tabName === 'order') {
+                orderSec.classList.remove('hidden');
+                listSec.classList.add('hidden');
+                
+                orderBtn.className = 'py-2 text-sm font-bold rounded-xl bg-white text-compose-brown shadow-sm transition-all flex items-center justify-center gap-1.5';
+                listBtn.className = 'py-2 text-sm font-bold rounded-xl text-gray-500 hover:text-compose-brown transition-all flex items-center justify-center gap-1.5';
+            } else {
+                orderSec.classList.add('hidden');
+                listSec.classList.remove('hidden');
+                
+                listBtn.className = 'py-2 text-sm font-bold rounded-xl bg-white text-compose-brown shadow-sm transition-all flex items-center justify-center gap-1.5';
+                orderBtn.className = 'py-2 text-sm font-bold rounded-xl text-gray-500 hover:text-compose-brown transition-all flex items-center justify-center gap-1.5';
+                renderAll();
+            }
+        }
+
+        function updateTempUI() {
+            const selectedTemp = document.querySelector('input[name="temp"]:checked').value;
+            const btnIce = document.getElementById('btn-ice');
+            const btnHot = document.getElementById('btn-hot');
+
+            if (selectedTemp === 'ICE') {
+                btnIce.className = 'py-2.5 px-3 rounded-xl border-2 border-blue-500 bg-blue-50 text-blue-700 font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-sm';
+                btnHot.className = 'py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition-all';
+            } else {
+                btnHot.className = 'py-2.5 px-3 rounded-xl border-2 border-red-500 bg-red-50 text-red-600 font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-sm';
+                btnIce.className = 'py-2.5 px-3 rounded-xl border-2 border-gray-200 bg-gray-50 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 transition-all';
+            }
+        }
+
+        function addQuickNote(text) {
+            const noteInput = document.getElementById('order-note');
+            const currentVal = noteInput.value.trim();
+            if (!currentVal) {
+                noteInput.value = text;
+            } else if (!currentVal.includes(text)) {
+                noteInput.value = currentVal + ', ' + text;
+            }
+            noteInput.focus();
+        }
+
+        // ==========================================
+        // 4. 메뉴 미리보기 모달 로직
+        // ==========================================
+        function toggleMenuModal(show) {
+            const modal = document.getElementById('menu-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                document.getElementById('menu-search-input').value = '';
+                filterMenu();
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function initMenuCategories() {
+            const categories = ['전체', ...new Set(COMPOSE_MENU.map(item => item.category))];
+            const container = document.getElementById('category-tabs');
+            container.innerHTML = '';
+
+            categories.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = cat;
+                btn.dataset.category = cat;
+                btn.className = cat === currentCategory 
+                    ? 'px-3 py-1 rounded-full text-xs font-bold bg-compose-brown text-compose-yellow shrink-0 transition'
+                    : 'px-3 py-1 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-600 hover:bg-gray-100 shrink-0 transition';
+                
+                btn.onclick = () => {
+                    currentCategory = cat;
+                    updateCategoryTabStyles();
+                    renderMenuItems();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function updateCategoryTabStyles() {
+            const buttons = document.querySelectorAll('#category-tabs button');
+            buttons.forEach(btn => {
+                if (btn.dataset.category === currentCategory) {
+                    btn.className = 'px-3 py-1 rounded-full text-xs font-bold bg-compose-brown text-compose-yellow shrink-0 transition';
+                } else {
+                    btn.className = 'px-3 py-1 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-600 hover:bg-gray-100 shrink-0 transition';
+                }
+            });
+        }
+
+        function filterMenu() {
+            renderMenuItems();
+        }
+
+        function renderMenuItems() {
+            const keyword = document.getElementById('menu-search-input').value.trim().toLowerCase();
+            const container = document.getElementById('menu-items-container');
+            
+            const filtered = COMPOSE_MENU.filter(item => {
+                const matchCat = currentCategory === '전체' || item.category === currentCategory;
+                const matchKey = item.name.toLowerCase().includes(keyword) || item.category.toLowerCase().includes(keyword);
+                return matchCat && matchKey;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-gray-400 text-xs">검색 결과가 없습니다.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => `
+                <div onclick="selectMenuFromPreview('${item.name}', ${item.ice}, ${item.hot})" 
+                     class="p-2.5 rounded-xl border border-gray-200 hover:border-compose-brown hover:bg-compose-lightBg cursor-pointer transition flex items-center justify-between group">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-gray-800 group-hover:text-compose-brown">${item.name}</span>
+                            ${item.best ? '<span class="text-[10px] bg-compose-yellow text-compose-brown font-black px-1.5 py-0.2 rounded">인기</span>' : ''}
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <span class="text-[11px] text-gray-400">${item.category}</span>
+                            <span class="text-gray-300">|</span>
+                            <div class="flex gap-1 text-[10px] font-bold">
+                                ${item.ice ? '<span class="text-blue-600 bg-blue-50 px-1.5 rounded">ICE</span>' : ''}
+                                ${item.hot ? '<span class="text-red-500 bg-red-50 px-1.5 rounded">HOT</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right flex items-center gap-2">
+                        <span class="text-xs font-extrabold text-compose-brown">${item.price}</span>
+                        <span class="w-6 h-6 rounded-full bg-gray-100 group-hover:bg-compose-yellow text-gray-500 group-hover:text-compose-brown flex items-center justify-center text-xs transition">
+                            <i class="fa-solid fa-plus"></i>
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectMenuFromPreview(menuName, canIce, canHot) {
+            document.getElementById('menu-name').value = menuName;
+            
+            // ICE 전용 메뉴인 경우 자동으로 ICE 선택
+            if (canIce && !canHot) {
+                document.querySelector('input[name="temp"][value="ICE"]').checked = true;
+                updateTempUI();
+            } else if (!canIce && canHot) {
+                document.querySelector('input[name="temp"][value="HOT"]').checked = true;
+                updateTempUI();
+            }
+
+            toggleMenuModal(false);
+            showToast(`'${menuName}' 메뉴가 선택되었습니다!`);
+            
+            // 이름이 비어있으면 이름 입력칸으로 포커스 이동
+            const nameInput = document.getElementById('teacher-name');
+            if (!nameInput.value.trim()) {
+                nameInput.focus();
+            }
+        }
+
+        // ==========================================
+        // 5. 주문 등록, 삭제 및 렌더링
+        // ==========================================
+        function handleOrderSubmit(e) {
+            e.preventDefault();
+            
+            const nameInput = document.getElementById('teacher-name');
+            const menuInput = document.getElementById('menu-name');
+            const noteInput = document.getElementById('order-note');
+            const tempVal = document.querySelector('input[name="temp"]:checked').value;
+
+            const name = nameInput.value.trim();
+            const menu = menuInput.value.trim();
+            const note = noteInput.value.trim();
+
+            if (!name || !menu) {
+                showToast('성함과 음료 메뉴를 모두 입력해주세요.');
+                return;
+            }
+
+            const newOrder = {
+                id: Date.now(),
+                name: name,
+                menu: menu,
+                temp: tempVal,
+                note: note
+            };
+
+            orders.unshift(newOrder); // 최신 주문이 위로 오도록 추가
+            saveOrders();
+            renderAll();
+
+            // 폼 초기화 (다음 선생님 주문을 위해)
+            nameInput.value = '';
+            menuInput.value = '';
+            noteInput.value = '';
+            document.querySelector('input[name="temp"][value="ICE"]').checked = true;
+            updateTempUI();
+
+            showToast(`${name}님의 주문이 추가되었습니다!`);
+        }
+
+        function deleteOrder(id) {
+            orders = orders.filter(item => item.id !== id);
+            saveOrders();
+            renderAll();
+            showToast('주문 내역이 삭제되었습니다.');
+        }
+
+        function askClearAll() {
+            if (orders.length === 0) return;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function executeClearAll() {
+            orders = [];
+            saveOrders();
+            renderAll();
+            closeConfirmModal();
+            showToast('모든 주문 내역이 초기화되었습니다.');
+        }
+
+        function renderAll() {
+            // 1. 상단 배지 및 총 잔 수 업데이트
+            document.getElementById('total-badge').textContent = orders.length;
+            document.getElementById('summary-total-count').textContent = `총 ${orders.length}잔`;
+
+            // 2. 주문 입력 탭 하단 미니 프리뷰 업데이트
+            const miniBox = document.getElementById('mini-preview-box');
+            const latestCard = document.getElementById('latest-order-card');
+            if (orders.length > 0) {
+                miniBox.classList.remove('hidden');
+                const latest = orders[0];
+                const tempBadge = latest.temp === 'ICE' 
+                    ? '<span class="text-blue-600 font-black">[ICE]</span>' 
+                    : '<span class="text-red-500 font-black">[HOT]</span>';
+                latestCard.innerHTML = `
+                    <div class="truncate pr-2">
+                        <span class="font-bold text-gray-800">${escapeHtml(latest.name)}</span> : 
+                        ${tempBadge} <span class="font-bold text-compose-brown">${escapeHtml(latest.menu)}</span>
+                        ${latest.note ? `<span class="text-gray-500">(${escapeHtml(latest.note)})</span>` : ''}
+                    </div>
+                    <span class="text-[10px] bg-compose-yellow text-compose-brown font-bold px-1.5 py-0.5 rounded shrink-0">방금 전</span>
+                `;
+            } else {
+                miniBox.classList.add('hidden');
+            }
+
+            // 3. 메뉴별 자동 취합 요약 계산 (메뉴명 + 온도 기준 그룹화)
+            const summaryContainer = document.getElementById('summary-content');
+            if (orders.length === 0) {
+                summaryContainer.innerHTML = `<p class="text-gray-400 text-center py-2">아직 주문된 음료가 없습니다.</p>`;
+            } else {
+                const summaryMap = {};
+                orders.forEach(o => {
+                    const key = `${o.menu}___${o.temp}`;
+                    if (!summaryMap[key]) {
+                        summaryMap[key] = { menu: o.menu, temp: o.temp, count: 0 };
+                    }
+                    summaryMap[key].count += 1;
+                });
+
+                const summaryList = Object.values(summaryMap);
+                summaryContainer.innerHTML = summaryList.map(item => {
+                    const isIce = item.temp === 'ICE';
+                    return `
+                        <div class="flex justify-between items-center py-0.5 border-b border-amber-200/40 last:border-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-black px-1.5 py-0.2 rounded ${isIce ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-600'}">
+                                    ${item.temp}
+                                </span>
+                                <span class="font-bold text-gray-800">${escapeHtml(item.menu)}</span>
+                            </div>
+                            <span class="font-black text-compose-brown">${item.count}잔</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 4. 개별 주문 리스트 렌더링
+            const listContainer = document.getElementById('order-list-container');
+            const clearAllBtn = document.getElementById('clear-all-btn');
+
+            if (orders.length === 0) {
+                clearAllBtn.classList.add('hidden');
+                listContainer.innerHTML = `
+                    <div class="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                        <i class="fa-solid fa-mug-saucer text-2xl text-gray-300 mb-2"></i>
+                        <p class="text-xs text-gray-400 font-medium">접수된 주문이 없습니다.<br>'주문 입력' 탭에서 음료를 담아주세요!</p>
+                    </div>
+                `;
+            } else {
+                clearAllBtn.classList.remove('hidden');
+                listContainer.innerHTML = orders.map(o => {
+                    const isIce = o.temp === 'ICE';
+                    return `
+                        <div class="bg-white border border-gray-200 rounded-xl p-3 shadow-2xs flex items-center justify-between gap-2 hover:border-gray-300 transition">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-extrabold text-sm text-gray-900 truncate">${escapeHtml(o.name)}</span>
+                                    <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md shrink-0 ${isIce ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-600'}">
+                                        ${o.temp}
+                                    </span>
+                                </div>
+                                <p class="text-xs font-bold text-compose-brown mt-0.5 truncate">${escapeHtml(o.menu)}</p>
+                                ${o.note ? `<p class="text-[11px] text-gray-500 mt-0.5 bg-gray-50 inline-block px-2 py-0.5 rounded border border-gray-100"><i class="fa-solid fa-note-sticky text-amber-500 mr-1"></i>${escapeHtml(o.note)}</p>` : ''}
+                            </div>
+                            <button type="button" onclick="deleteOrder(${o.id})" title="삭제"
+                                class="w-8 h-8 rounded-lg bg-gray-50 hover:bg-red-50 text-gray-400 hover:text-red-500 flex items-center justify-center shrink-0 transition">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // ==========================================
+        // 6. 카카오톡/메신저 복사 기능 및 유틸리티
+        // ==========================================
+        function copyOrdersToClipboard() {
+            if (orders.length === 0) {
+                showToast('복사할 주문 내역이 없습니다.');
+                return;
+            }
+
+            // 1) 메뉴별 합계 텍스트 생성
+            const summaryMap = {};
+            orders.forEach(o => {
+                const key = `${o.menu}___${o.temp}`;
+                if (!summaryMap[key]) summaryMap[key] = { menu: o.menu, temp: o.temp, count: 0 };
+                summaryMap[key].count += 1;
+            });
+
+            let text = `[컴포즈커피 음료 주문 취합 - 총 ${orders.length}잔]\n\n`;
+            text += `■ 메뉴별 합계\n`;
+            Object.values(summaryMap).forEach(item => {
+                text += `- ${item.menu}(${item.temp}) : ${item.count}잔\n`;
+            });
+
+            // 2) 선생님별 상세 내역 (입력된 순서대로 보기 좋게 역순 정렬)
+            text += `\n■ 상세 주문 내역\n`;
+            [...orders].reverse().forEach((o, idx) => {
+                const noteStr = o.note ? ` [${o.note}]` : '';
+                text += `${idx + 1}. ${o.name} : ${o.menu}(${o.temp})${noteStr}\n`;
+            });
+
+            // iFrame 환경 호환을 위한 textarea + execCommand('copy') 사용
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast('주문 내역이 클립보드에 복사되었습니다! 카톡에 붙여넣기 하세요.');
+            } catch (err) {
+                showToast('복사에 실패했습니다. 다시 시도해주세요.');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        let toastTimer = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            const toastText = document.getElementById('toast-text');
+            toastText.textContent = message;
+            
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2500);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
